@@ -11,7 +11,7 @@ struct StartView: View {
             Text("QuickType")
                 .font(.system(size: 48, weight: .bold))
 
-            Text("Escreve palavras de informática antes que o tempo acabe.")
+            Text("Escreve palavras de informática antes que o tempo acabe. Tens \(TypingGame.maxLives) vidas.")
                 .font(.title3)
                 .foregroundStyle(.white.opacity(0.85))
 

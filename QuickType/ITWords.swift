@@ -13,5 +13,15 @@ enum ITWords {
         "Script", "Server", "Software", "Stack", "Storage", "String", "Swift", "Syntax",
         "Terminal", "Thread", "Token", "Update", "Upload", "Variable", "Version", "Virtual",
         "Website", "Widget", "Wireless", "Xcode",
+        // Longer words, for the higher levels.
+        "Abstraction", "Accessibility", "Architecture", "Asynchronous", "Authentication",
+        "Authorization", "Automation", "Bandwidth", "Blockchain", "Breakpoint",
+        "Certificate", "Concurrency", "Configuration", "Cryptography", "Cybersecurity",
+        "Deployment", "Dependency", "Developer", "Encapsulation", "Environment",
+        "Exception", "Hypervisor", "Implementation", "Inheritance", "Initialization",
+        "Integration", "Kubernetes", "Microservice", "Middleware", "Motherboard",
+        "Multithreading", "Namespace", "Optimization", "Orchestration", "Parameter",
+        "Performance", "Persistence", "Polymorphism", "Refactoring", "Scalability",
+        "Serialization", "Synchronization", "Typescript", "Virtualization", "Vulnerability",
     ]
 }

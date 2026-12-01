@@ -10,6 +10,7 @@ enum Theme {
     static let ink = Color(hex: 0x232650)
     /// The side of the keycap.
     static let keycapSide = Color(hex: 0xC9CEE8)
+    static let heart = Color(hex: 0xF0335A)
     /// Stands out on the background better than red.
     static let warning = Color(hex: 0xFFD60A)
 

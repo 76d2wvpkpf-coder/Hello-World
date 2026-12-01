@@ -11,6 +11,7 @@ struct TypingGameView: View {
     @State private var missCount = 0
     @State private var isShowingMiss = false
     @State private var missResetTask: Task<Void, Never>?
+    @State private var isConfirmingGiveUp = false
 
     @FocusState private var isKeyboardFocused: Bool
 
@@ -33,6 +34,14 @@ struct TypingGameView: View {
                 GameOverView(game: game, title: "Tempo esgotado!", finish: endGame)
                     .transition(.screen)
 
+            case .outOfLives:
+                GameOverView(game: game, title: "Ficaste sem vidas!", finish: endGame)
+                    .transition(.screen)
+
+            case .gaveUp:
+                GameOverView(game: game, title: "Desististe do jogo", finish: endGame)
+                    .transition(.screen)
+
             case .won:
                 GameOverView(game: game, title: "Ganhaste o jogo!", finish: endGame)
                     .transition(.screen)
@@ -42,6 +51,13 @@ struct TypingGameView: View {
         // Kept outside the switch so it survives screen changes.
         .background { hiddenTextField }
         .sensoryFeedback(.error, trigger: missCount)
+        // The clock keeps running, so the question can't be used as a pause.
+        .alert("Queres desistir?", isPresented: $isConfirmingGiveUp) {
+            Button("Desistir", role: .destructive, action: giveUp)
+            Button("Continuar a jogar", role: .cancel) { isKeyboardFocused = true }
+        } message: {
+            Text("O jogo termina e ficas com os pontos que já tens.")
+        }
         .task {
             try? await Task.sleep(for: .milliseconds(600))
             isKeyboardFocused = true
@@ -51,13 +67,14 @@ struct TypingGameView: View {
             guard let deadline else { return }
             try? await Task.sleep(for: .seconds(max(0, deadline.timeIntervalSinceNow)))
             guard !Task.isCancelled else { return }
+            isConfirmingGiveUp = false
             withAnimation(Theme.screenAnimation) { game.expireIfNeeded() }
             isKeyboardFocused = false
         }
     }
 
     private var playingView: some View {
-        VStack(spacing: 20) {
+        VStack(spacing: 14) {
             HStack {
                 Text("Nível \(game.level)/\(TypingGame.wordCounts.count)")
                 Spacer()
@@ -67,6 +84,8 @@ struct TypingGameView: View {
             }
             .font(.headline)
             .monospacedDigit()
+
+            HeartsView(lives: game.lives)
 
             countdown
 
@@ -101,6 +120,10 @@ struct TypingGameView: View {
                     .buttonStyle(.glass)
                     .transition(.opacity)
             }
+
+            Button("Desistir") { isConfirmingGiveUp = true }
+                .buttonStyle(.glass)
+                .frame(width: 160)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .animation(.smooth, value: game.state == .ready)
@@ -194,6 +217,12 @@ struct TypingGameView: View {
         isKeyboardFocused = true
     }
 
+    private func giveUp() {
+        clearMiss()
+        withAnimation(Theme.screenAnimation) { game.giveUp() }
+        isKeyboardFocused = false
+    }
+
     private func endGame() {
         finish(GameResult(score: game.score, levelsCompleted: game.levelsCompleted))
     }
@@ -201,6 +230,33 @@ struct TypingGameView: View {
     private func resetInput() {
         clearMiss()
         input = ""
+    }
+}
+
+// MARK: - Lives
+
+struct HeartsView: View {
+    let lives: Int
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(0..<TypingGame.maxLives, id: \.self) { index in
+                let isFull = index < lives
+
+                Image(systemName: isFull ? "heart.fill" : "heart")
+                    .foregroundStyle(isFull ? Theme.heart : Theme.ink.opacity(0.25))
+                    .contentTransition(.symbolEffect(.replace))
+                    .scaleEffect(isFull ? 1 : 0.85)
+                    .animation(.spring(response: 0.35, dampingFraction: 0.5), value: isFull)
+            }
+        }
+        .font(.title3)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        // A white background keeps the red readable.
+        .background(.white, in: Capsule())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Vidas: \(lives) de \(TypingGame.maxLives)")
     }
 }
 
@@ -264,7 +320,12 @@ struct LevelCompletedView: View {
             VStack(spacing: 8) {
                 Text("Sobraram \(summary.secondsLeft) s: +\(Theme.pointsText(summary.timeBonus))")
                 Text("Bónus do nível: +\(Theme.pointsText(summary.levelBonus))")
+                if summary.recoveredLife {
+                    Text("Recuperaste um coração!")
+                }
             }
+
+            HeartsView(lives: game.lives)
 
             Text("Pontos: \(game.score)")
                 .font(.system(size: 36, weight: .heavy))
