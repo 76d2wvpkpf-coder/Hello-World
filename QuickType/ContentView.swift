@@ -25,7 +25,7 @@ struct ContentView: View {
                     .transition(.move(edge: .top).combined(with: .opacity))
 
             case .game:
-                HelloGameView(finish: finishGame)
+                TypingGameView(finish: finishGame)
                     .transition(.opacity)
 
             case .name:
