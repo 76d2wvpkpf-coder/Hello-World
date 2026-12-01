@@ -2,7 +2,7 @@ import SwiftUI
 
 struct ContentView: View {
     enum Phase {
-        case hello, name, greeting
+        case hello, game, name, greeting
     }
 
     @State private var phase: Phase = .hello
@@ -24,6 +24,10 @@ struct ContentView: View {
                     .blur(radius: showHello ? 0 : 12)
                     .transition(.move(edge: .top).combined(with: .opacity))
 
+            case .game:
+                HelloGameView(finish: finishGame)
+                    .transition(.opacity)
+
             case .name:
                 AskNameView(name: $name, submit: submit, canSubmit: !trimmedName.isEmpty)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -39,7 +43,7 @@ struct ContentView: View {
     }
 
     /// "Hello World!" grows in and sharpens, stays on screen for a moment,
-    /// then leaves to make room for the name prompt.
+    /// then leaves to make room for the game.
     private func intro() async throws {
         try await Task.sleep(for: .milliseconds(300))
         withAnimation(.spring(response: 0.9, dampingFraction: 0.6)) {
@@ -47,6 +51,12 @@ struct ContentView: View {
         }
         try await Task.sleep(for: .seconds(2))
         withAnimation(.easeInOut(duration: 0.6)) {
+            phase = .game
+        }
+    }
+
+    private func finishGame() {
+        withAnimation(.easeInOut(duration: 0.5)) {
             phase = .name
         }
     }
