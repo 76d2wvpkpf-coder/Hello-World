@@ -1,117 +1,117 @@
 import SwiftUI
 
 struct ContentView: View {
-    enum Fase {
-        case hello, nome, saudacao
+    enum Phase {
+        case hello, name, greeting
     }
 
-    @State private var fase: Fase = .hello
-    @State private var mostrarHello = false
-    @State private var nome = ""
+    @State private var phase: Phase = .hello
+    @State private var showHello = false
+    @State private var name = ""
 
-    private var nomeLimpo: String {
-        nome.trimmingCharacters(in: .whitespacesAndNewlines)
+    private var trimmedName: String {
+        name.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     var body: some View {
         ZStack {
-            switch fase {
+            switch phase {
             case .hello:
                 Text("Hello World!")
                     .font(.system(size: 48, weight: .bold, design: .rounded))
-                    .scaleEffect(mostrarHello ? 1 : 0.3)
-                    .opacity(mostrarHello ? 1 : 0)
-                    .blur(radius: mostrarHello ? 0 : 12)
+                    .scaleEffect(showHello ? 1 : 0.3)
+                    .opacity(showHello ? 1 : 0)
+                    .blur(radius: showHello ? 0 : 12)
                     .transition(.move(edge: .top).combined(with: .opacity))
 
-            case .nome:
-                PedirNomeView(nome: $nome, enviar: enviar, podeEnviar: !nomeLimpo.isEmpty)
+            case .name:
+                AskNameView(name: $name, submit: submit, canSubmit: !trimmedName.isEmpty)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
 
-            case .saudacao:
-                SaudacaoView(nome: nomeLimpo, recomecar: recomecar)
+            case .greeting:
+                GreetingView(name: trimmedName, restart: restart)
                     .transition(.scale.combined(with: .opacity))
             }
         }
         .padding(32)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .task { try? await introducao() }
+        .task { try? await intro() }
     }
 
-    /// "Hello World!" aparece a crescer e a ganhar nitidez, fica um pouco no ecrã
-    /// e depois sai para dar lugar ao pedido do nome.
-    private func introducao() async throws {
+    /// "Hello World!" grows in and sharpens, stays on screen for a moment,
+    /// then leaves to make room for the name prompt.
+    private func intro() async throws {
         try await Task.sleep(for: .milliseconds(300))
         withAnimation(.spring(response: 0.9, dampingFraction: 0.6)) {
-            mostrarHello = true
+            showHello = true
         }
         try await Task.sleep(for: .seconds(2))
         withAnimation(.easeInOut(duration: 0.6)) {
-            fase = .nome
+            phase = .name
         }
     }
 
-    private func enviar() {
-        guard !nomeLimpo.isEmpty else { return }
+    private func submit() {
+        guard !trimmedName.isEmpty else { return }
         withAnimation(.easeInOut(duration: 0.5)) {
-            fase = .saudacao
+            phase = .greeting
         }
     }
 
-    private func recomecar() {
-        nome = ""
+    private func restart() {
+        name = ""
         withAnimation(.easeInOut(duration: 0.5)) {
-            fase = .nome
+            phase = .name
         }
     }
 }
 
-// MARK: - Pedir o nome
+// MARK: - Ask for the name
 
-struct PedirNomeView: View {
-    @Binding var nome: String
-    let enviar: () -> Void
-    let podeEnviar: Bool
+struct AskNameView: View {
+    @Binding var name: String
+    let submit: () -> Void
+    let canSubmit: Bool
 
-    @FocusState private var campoEmFoco: Bool
+    @FocusState private var isFieldFocused: Bool
 
     var body: some View {
         VStack(spacing: 24) {
             Text("Como te chamas?")
                 .font(.system(size: 32, weight: .semibold, design: .rounded))
 
-            TextField("Escreve o teu nome", text: $nome)
+            TextField("Escreve o teu nome", text: $name)
                 .textFieldStyle(.roundedBorder)
                 .font(.title3)
                 .textContentType(.name)
                 .submitLabel(.send)
-                .focused($campoEmFoco)
-                .onSubmit(enviar)
+                .focused($isFieldFocused)
+                .onSubmit(submit)
 
-            Button(action: enviar) {
+            Button(action: submit) {
                 Text("Enviar")
                     .font(.headline)
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
-            .disabled(!podeEnviar)
+            .disabled(!canSubmit)
         }
         .task {
             try? await Task.sleep(for: .milliseconds(600))
-            campoEmFoco = true
+            isFieldFocused = true
         }
     }
 }
 
-// MARK: - Nome com várias fontes + "Bem-vindo!"
+// MARK: - Name in several fonts + "Bem-vindo!"
 
-struct SaudacaoView: View {
-    let nome: String
-    let recomecar: () -> Void
+struct GreetingView: View {
+    let name: String
+    let restart: () -> Void
 
-    /// Fontes que já vêm instaladas no iOS.
-    private static let estilos: [(fonte: Font, cor: Color)] = [
+    /// Fonts that come preinstalled on iOS.
+    private static let styles: [(font: Font, color: Color)] = [
         (.custom("Zapfino", size: 30), .purple),
         (.custom("Chalkduster", size: 42), .orange),
         (.custom("MarkerFelt-Wide", size: 46), .pink),
@@ -123,18 +123,18 @@ struct SaudacaoView: View {
         (.system(size: 52, weight: .heavy, design: .rounded), .accentColor),
     ]
 
-    @State private var indice = 0
-    @State private var mostrarBemVindo = false
+    @State private var index = 0
+    @State private var showWelcome = false
 
     var body: some View {
         VStack(spacing: 32) {
             ZStack {
-                Text(nome)
-                    .font(Self.estilos[indice].fonte)
-                    .foregroundStyle(Self.estilos[indice].cor)
+                Text(name)
+                    .font(Self.styles[index].font)
+                    .foregroundStyle(Self.styles[index].color)
                     .lineLimit(1)
                     .minimumScaleFactor(0.3)
-                    .id(indice)
+                    .id(index)
                     .transition(
                         .asymmetric(
                             insertion: .scale(scale: 0.4).combined(with: .opacity),
@@ -144,30 +144,30 @@ struct SaudacaoView: View {
             }
             .frame(height: 140)
 
-            if mostrarBemVindo {
+            if showWelcome {
                 Text("Bem-vindo!")
                     .font(.system(size: 44, weight: .bold, design: .rounded))
                     .transition(.move(edge: .bottom).combined(with: .opacity))
 
-                Button("Recomeçar", action: recomecar)
+                Button("Recomeçar", action: restart)
                     .buttonStyle(.bordered)
                     .transition(.opacity)
             }
         }
-        .task { try? await animar() }
+        .task { try? await animate() }
     }
 
-    /// Mostra o nome em cada fonte, uma a seguir à outra, e termina com "Bem-vindo!".
-    private func animar() async throws {
-        for i in 1..<Self.estilos.count {
+    /// Shows the name in each font, one after another, and ends with "Bem-vindo!".
+    private func animate() async throws {
+        for i in 1..<Self.styles.count {
             try await Task.sleep(for: .milliseconds(500))
             withAnimation(.spring(response: 0.45, dampingFraction: 0.7)) {
-                indice = i
+                index = i
             }
         }
         try await Task.sleep(for: .milliseconds(700))
         withAnimation(.spring(response: 0.6, dampingFraction: 0.7)) {
-            mostrarBemVindo = true
+            showWelcome = true
         }
     }
 }
