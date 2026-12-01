@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 
 struct ContentView: View {
@@ -9,6 +10,11 @@ struct ContentView: View {
     @State private var showHello = false
     @State private var name = ""
 
+    @State private var music = BackgroundMusic()
+    /// Remembered between launches.
+    @AppStorage("isMusicEnabled") private var isMusicEnabled = true
+    @Environment(\.scenePhase) private var scenePhase
+
     private var trimmedName: String {
         name.trimmingCharacters(in: .whitespacesAndNewlines)
     }
@@ -17,7 +23,7 @@ struct ContentView: View {
         ZStack {
             switch phase {
             case .hello:
-                Text("Hello World!")
+                Text("QuickType")
                     .font(.system(size: 48, weight: .bold, design: .rounded))
                     .scaleEffect(showHello ? 1 : 0.3)
                     .opacity(showHello ? 1 : 0)
@@ -39,10 +45,39 @@ struct ContentView: View {
         }
         .padding(32)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay(alignment: .topTrailing) { musicButton }
+        .background { Theme.background.ignoresSafeArea() }
+        .tint(Theme.orange)
+        // The background is always dark enough for light text.
+        .preferredColorScheme(.dark)
         .task { try? await intro() }
+        .onChange(of: isMusicEnabled, initial: true) { updateMusic() }
+        .onChange(of: scenePhase) { updateMusic() }
+        // Resumes after a phone call, an alarm or another interruption.
+        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)
+            .receive(on: DispatchQueue.main)) { _ in updateMusic() }
     }
 
-    /// "Hello World!" grows in and sharpens, stays on screen for a moment,
+    private var musicButton: some View {
+        Button {
+            isMusicEnabled.toggle()
+        } label: {
+            Image(systemName: isMusicEnabled ? "speaker.wave.2.fill" : "speaker.slash.fill")
+                .font(.title3)
+                .foregroundStyle(.white)
+                .frame(width: 44, height: 44)
+                .background(.white.opacity(0.18), in: Circle())
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+        .accessibilityLabel(isMusicEnabled ? "Desligar música" : "Ligar música")
+    }
+
+    private func updateMusic() {
+        music.setPlaying(isMusicEnabled && scenePhase == .active)
+    }
+
+    /// "QuickType" grows in and sharpens, stays on screen for a moment,
     /// then leaves to make room for the game.
     private func intro() async throws {
         try await Task.sleep(for: .milliseconds(300))
@@ -91,8 +126,12 @@ struct AskNameView: View {
                 .font(.system(size: 32, weight: .semibold, design: .rounded))
 
             TextField("Escreve o teu nome", text: $name)
-                .textFieldStyle(.roundedBorder)
                 .font(.title3)
+                .foregroundStyle(Theme.ink)
+                .padding(14)
+                .background(.white, in: RoundedRectangle(cornerRadius: 12))
+                // Keeps the placeholder readable on the white field.
+                .environment(\.colorScheme, .light)
                 .textContentType(.name)
                 .submitLabel(.send)
                 .focused($isFieldFocused)
@@ -130,7 +169,7 @@ struct GreetingView: View {
         (.custom("AmericanTypewriter-Bold", size: 42), .red),
         (.custom("Noteworthy-Bold", size: 44), .teal),
         (.custom("BradleyHandITCTT-Bold", size: 46), .indigo),
-        (.system(size: 52, weight: .heavy, design: .rounded), .accentColor),
+        (.system(size: 52, weight: .heavy, design: .rounded), Theme.ink),
     ]
 
     @State private var index = 0
@@ -152,7 +191,10 @@ struct GreetingView: View {
                         )
                     )
             }
+            .padding(.horizontal, 20)
+            .frame(maxWidth: .infinity)
             .frame(height: 140)
+            .keycap()
 
             if showWelcome {
                 Text("Bem-vindo!")
@@ -161,6 +203,7 @@ struct GreetingView: View {
 
                 Button("Recomeçar", action: restart)
                     .buttonStyle(.bordered)
+                    .tint(.white)
                     .transition(.opacity)
             }
         }

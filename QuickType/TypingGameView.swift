@@ -71,20 +71,25 @@ struct TypingGameView: View {
 
             Text("Palavra \(game.wordIndex + 1) de \(game.wordCount)")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.white.opacity(0.85))
 
             WordView(word: game.currentWord, typedCount: game.letterIndex, isShowingMiss: isShowingMiss)
                 .id("\(game.level)-\(game.wordIndex)")
+                .padding(.horizontal, 16)
+                .padding(.vertical, 18)
+                .frame(maxWidth: .infinity)
+                .keycap()
                 .modifier(ShakeEffect(shakes: CGFloat(missCount)))
 
             if game.state == .ready {
                 Text("O relógio começa na primeira letra")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.white.opacity(0.85))
             }
 
             if !isKeyboardFocused {
                 Button("Mostrar teclado") { isKeyboardFocused = true }
+                    .tint(.white)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -104,9 +109,9 @@ struct TypingGameView: View {
                     .monospacedDigit()
 
                 ProgressView(value: timeLeft, total: TimeInterval(game.levelDuration))
-                    .tint(isRunningOut ? .red : .accentColor)
+                    .tint(isRunningOut ? Theme.warning : .white)
             }
-            .foregroundStyle(isRunningOut ? .red : .primary)
+            .foregroundStyle(isRunningOut ? Theme.warning : .white)
         }
     }
 
@@ -208,7 +213,7 @@ struct WordView: View {
                     .overlay(alignment: .bottom) {
                         Capsule()
                             .frame(height: 4)
-                            .foregroundStyle(isShowingMiss ? .red : .accentColor)
+                            .foregroundStyle(isShowingMiss ? .red : Theme.orange)
                             .opacity(index == typedCount ? 1 : 0)
                     }
                     .animation(.spring(response: 0.25, dampingFraction: 0.5), value: isTyped)
@@ -222,7 +227,7 @@ struct WordView: View {
 
     private func color(at index: Int, isTyped: Bool) -> Color {
         if isShowingMiss { return .red }
-        guard isTyped else { return .gray.opacity(0.35) }
+        guard isTyped else { return Theme.ink.opacity(0.25) }
         return Self.letterColors[index % Self.letterColors.count]
     }
 }
@@ -284,6 +289,7 @@ struct GameOverView: View {
 
             Button("Continuar", action: finish)
                 .buttonStyle(.bordered)
+                .tint(.white)
         }
         .multilineTextAlignment(.center)
     }
