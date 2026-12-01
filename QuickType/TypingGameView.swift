@@ -3,7 +3,8 @@ import SwiftUI
 // MARK: - Game screen
 
 struct TypingGameView: View {
-    let finish: () -> Void
+    let sounds: TypingSounds
+    let finish: (GameResult) -> Void
 
     @State private var game = TypingGame()
     @State private var input = ""
@@ -22,25 +23,25 @@ struct TypingGameView: View {
             switch game.state {
             case .ready, .playing:
                 playingView
+                    .transition(.screen)
 
             case .levelCompleted(let summary):
                 LevelCompletedView(game: game, summary: summary, nextLevel: startNextLevel)
-                    .transition(.scale.combined(with: .opacity))
+                    .transition(.screen)
 
             case .timeUp:
-                GameOverView(game: game, title: "Tempo esgotado!", playAgain: playAgain, finish: finish)
-                    .transition(.scale.combined(with: .opacity))
+                GameOverView(game: game, title: "Tempo esgotado!", finish: endGame)
+                    .transition(.screen)
 
             case .won:
-                GameOverView(game: game, title: "Ganhaste o jogo!", playAgain: playAgain, finish: finish)
-                    .transition(.scale.combined(with: .opacity))
+                GameOverView(game: game, title: "Ganhaste o jogo!", finish: endGame)
+                    .transition(.screen)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         // Kept outside the switch so it survives screen changes.
         .background { hiddenTextField }
         .sensoryFeedback(.error, trigger: missCount)
-        .animation(.easeInOut(duration: 0.3), value: game.level)
         .task {
             try? await Task.sleep(for: .milliseconds(600))
             isKeyboardFocused = true
@@ -50,7 +51,7 @@ struct TypingGameView: View {
             guard let deadline else { return }
             try? await Task.sleep(for: .seconds(max(0, deadline.timeIntervalSinceNow)))
             guard !Task.isCancelled else { return }
-            withAnimation { game.expireIfNeeded() }
+            withAnimation(Theme.screenAnimation) { game.expireIfNeeded() }
             isKeyboardFocused = false
         }
     }
@@ -64,7 +65,7 @@ struct TypingGameView: View {
                     .contentTransition(.numericText(value: Double(game.score)))
                     .animation(.snappy, value: game.score)
             }
-            .font(.system(.headline, design: .rounded))
+            .font(.headline)
             .monospacedDigit()
 
             countdown
@@ -73,8 +74,15 @@ struct TypingGameView: View {
                 .font(.subheadline)
                 .foregroundStyle(.white.opacity(0.85))
 
-            WordView(word: game.currentWord, typedCount: game.letterIndex, isShowingMiss: isShowingMiss)
-                .id("\(game.level)-\(game.wordIndex)")
+            ZStack {
+                WordView(word: game.currentWord, typedCount: game.letterIndex, isShowingMiss: isShowingMiss)
+                    .id("\(game.level)-\(game.wordIndex)")
+                    .transition(.asymmetric(
+                        insertion: .offset(x: 40).combined(with: .opacity),
+                        removal: .offset(x: -40).combined(with: .opacity)
+                    ))
+            }
+                .animation(.smooth(duration: 0.25), value: game.wordIndex)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 18)
                 .frame(maxWidth: .infinity)
@@ -85,14 +93,18 @@ struct TypingGameView: View {
                 Text("O relógio começa na primeira letra")
                     .font(.footnote)
                     .foregroundStyle(.white.opacity(0.85))
+                    .transition(.opacity)
             }
 
             if !isKeyboardFocused {
                 Button("Mostrar teclado") { isKeyboardFocused = true }
-                    .tint(.white)
+                    .buttonStyle(.glass)
+                    .transition(.opacity)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .animation(.smooth, value: game.state == .ready)
+        .animation(.smooth, value: isKeyboardFocused)
         .contentShape(Rectangle())
         .onTapGesture { isKeyboardFocused = true }
     }
@@ -137,10 +149,17 @@ struct TypingGameView: View {
 
     private func handle(_ text: Substring) {
         for character in text {
-            switch game.type(character) {
+            let letterPosition = game.letterIndex
+            var keystroke = TypingGame.Keystroke.ignored
+            // Animated so that finishing a level changes screen smoothly.
+            withAnimation(Theme.screenAnimation) { keystroke = game.type(character) }
+
+            switch keystroke {
             case .correct:
+                sounds.playKey(at: letterPosition)
                 clearMiss()
             case .wrong:
+                sounds.playError()
                 showMiss()
             case .ignored:
                 break
@@ -171,14 +190,12 @@ struct TypingGameView: View {
 
     private func startNextLevel() {
         resetInput()
-        withAnimation { game.startNextLevel() }
+        withAnimation(Theme.screenAnimation) { game.startNextLevel() }
         isKeyboardFocused = true
     }
 
-    private func playAgain() {
-        resetInput()
-        withAnimation { game = TypingGame() }
-        isKeyboardFocused = true
+    private func endGame() {
+        finish(GameResult(score: game.score, levelsCompleted: game.levelsCompleted))
     }
 
     private func resetInput() {
@@ -242,19 +259,18 @@ struct LevelCompletedView: View {
     var body: some View {
         VStack(spacing: 20) {
             Text("Nível \(game.level) concluído!")
-                .font(.system(size: 30, weight: .bold, design: .rounded))
+                .font(.system(size: 30, weight: .bold))
 
             VStack(spacing: 8) {
-                Text("Sobraram \(summary.secondsLeft) s: +\(summary.timeBonus) pontos")
-                Text("Bónus do nível: +\(summary.levelBonus) pontos")
+                Text("Sobraram \(summary.secondsLeft) s: +\(Theme.pointsText(summary.timeBonus))")
+                Text("Bónus do nível: +\(Theme.pointsText(summary.levelBonus))")
             }
 
             Text("Pontos: \(game.score)")
-                .font(.system(size: 36, weight: .heavy, design: .rounded))
+                .font(.system(size: 36, weight: .heavy))
 
             Button("Próximo nível", action: nextLevel)
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+                .buttonStyle(.keycap)
         }
         .multilineTextAlignment(.center)
     }
@@ -265,13 +281,12 @@ struct LevelCompletedView: View {
 struct GameOverView: View {
     let game: TypingGame
     let title: String
-    let playAgain: () -> Void
     let finish: () -> Void
 
     var body: some View {
         VStack(spacing: 20) {
             Text(title)
-                .font(.system(size: 32, weight: .bold, design: .rounded))
+                .font(.system(size: 32, weight: .bold))
 
             Text("Níveis concluídos: \(game.levelsCompleted) de \(TypingGame.wordCounts.count)")
 
@@ -279,17 +294,12 @@ struct GameOverView: View {
                 Text("Pontuação final")
                     .font(.headline)
                 Text("\(game.score)")
-                    .font(.system(size: 72, weight: .heavy, design: .rounded))
+                    .font(.system(size: 72, weight: .heavy))
                     .monospacedDigit()
             }
 
-            Button("Jogar outra vez", action: playAgain)
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-
-            Button("Continuar", action: finish)
-                .buttonStyle(.bordered)
-                .tint(.white)
+            Button("Guardar pontuação", action: finish)
+                .buttonStyle(.keycap)
         }
         .multilineTextAlignment(.center)
     }
@@ -310,5 +320,6 @@ struct ShakeEffect: GeometryEffect {
 }
 
 #Preview {
-    TypingGameView(finish: {})
+    TypingGameView(sounds: TypingSounds(), finish: { _ in })
+        .background(Theme.background)
 }
